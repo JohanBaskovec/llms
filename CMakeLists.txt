@@ -30,6 +30,14 @@ function(add_lesson name)
   if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(${name} PRIVATE -Wall -Wextra)
   endif()
+  if(EMSCRIPTEN)
+    # Produces NN_name.html + .js + .wasm, served together.
+    set_target_properties(${name} PROPERTIES SUFFIX ".html")
+    target_link_options(${name} PRIVATE
+      -sALLOW_MEMORY_GROWTH=1
+      --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html)
+    set_property(TARGET ${name} APPEND PROPERTY LINK_DEPENDS ${CMAKE_SOURCE_DIR}/web/shell.html)
+  endif()
 endfunction()
 
 add_lesson(01_neuron)

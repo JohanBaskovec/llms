@@ -16,6 +16,21 @@ the usual SDL build deps: on Debian/Ubuntu `libx11-dev libxext-dev
 libxcursor-dev libxrandr-dev libxi-dev libwayland-dev libxkbcommon-dev` etc.,
 see https://wiki.libsdl.org/SDL3/README-linux).
 
+### In the browser (Emscripten)
+
+```bash
+emcmake cmake -B build-web
+cmake --build build-web -j
+python3 -m http.server -d build-web 8000
+```
+
+Then open http://localhost:8000/01_neuron.html. (It has to be served over
+HTTP, opening the .html file directly won't load the .wasm.) Lessons use
+SDL3's main callbacks (`SDL_AppInit` / `SDL_AppIterate` / ...) instead of a
+`while` loop, which is what lets the same code run natively and in a browser.
+
+### Screenshots
+
 Every lesson also takes `--shot out.bmp --frames N` to save a screenshot
 after N frames and exit (works headless with `SDL_VIDEO_DRIVER=offscreen`).
 

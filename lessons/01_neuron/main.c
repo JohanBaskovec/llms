@@ -31,6 +31,7 @@
 //   ESC          quit
 
 #include <SDL3/SDL.h>
+#define SDL_MAIN_USE_CALLBACKS 1  // SDL runs the loop and calls our SDL_App* functions
 #include <SDL3/SDL_main.h>
 #include <stdlib.h>
 #include "viz.h"
@@ -172,146 +173,168 @@ static void draw_star(SDL_Renderer *r, float x, float y, float s) {
     SDL_RenderLine(r, x - s * 0.7f, y + s * 0.7f, x + s * 0.7f, y - s * 0.7f);
 }
 
-int main(int argc, char **argv) {
-    VizArgs args = viz_parse_args(argc, argv);
-    if (!SDL_Init(SDL_INIT_VIDEO)) { SDL_Log("SDL_Init: %s", SDL_GetError()); return 1; }
-    SDL_Window *win; SDL_Renderer *ren;
-    if (!SDL_CreateWindowAndRenderer("Lesson 01 - one neuron, gradient descent", WIN_W, WIN_H,
-                                     SDL_WINDOW_RESIZABLE, &win, &ren)) {
-        SDL_Log("window: %s", SDL_GetError()); return 1;
-    }
-    SDL_SetRenderLogicalPresentation(ren, WIN_W, WIN_H, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-    SDL_SetRenderVSync(ren, 1);
-    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+// ---------------------------------------------------------------------------
+// App: SDL calls SDL_AppInit once, then SDL_AppEvent for each event and
+// SDL_AppIterate once per frame, and SDL_AppQuit at the end. This works both
+// natively and in the browser (where a never-ending while loop would freeze).
+// ---------------------------------------------------------------------------
+static const float START_W = -1.0f, START_B = 4.5f;
 
-    Plot data_plot = { { 40, 60, 560, 600 }, -1.0f, 3.0f, -2.5f, 8.5f };
-    Plot land_plot = { { 660, 60, 340, 340 }, -2.0f, 6.0f, -4.0f, 6.0f };
-    Plot loss_plot = { { 660, 460, 580, 200 }, 0, 100, -1, 2 };
-
-    Rng rng = { 0x1234567ULL };
-    static Dataset data;
-    static Trainer tr;
-    const float START_W = -1.0f, START_B = 4.5f;
-    make_data(&data, &rng);
-    tr.lr = 0.05f;
-    trainer_reset(&tr, &data, START_W, START_B);
-
+static struct {
+    SDL_Window *win;
+    SDL_Renderer *ren;
+    SDL_Texture *heat;
+    VizArgs args;
+    int frame;
+    Plot data_plot, land_plot, loss_plot;
+    Rng rng;
+    Dataset data;
+    Trainer tr;
     float best_w, best_b;
-    best_fit(&data, &best_w, &best_b);
-    SDL_Texture *heat = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
-                                          HEAT_RES, HEAT_RES);
-    build_heatmap(heat, &land_plot, &data, loss(&data, best_w, best_b));
+} app;
 
-    bool running = true;
-    for (int frame = 0; running; frame++) {
-        SDL_Event e;
-        while (SDL_PollEvent(&e)) {
-            SDL_ConvertEventToRenderCoordinates(ren, &e);
-            if (e.type == SDL_EVENT_QUIT) running = false;
-            if (e.type == SDL_EVENT_KEY_DOWN) {
-                switch (e.key.key) {
-                case SDLK_ESCAPE: running = false; break;
-                case SDLK_SPACE:  if (!tr.diverged) tr.paused = !tr.paused; break;
-                case SDLK_UP:     tr.lr *= 2; break;
-                case SDLK_DOWN:   tr.lr /= 2; break;
-                case SDLK_S:      if (tr.paused) train_step(&tr, &data); break;
-                case SDLK_R:      trainer_reset(&tr, &data, START_W, START_B); tr.paused = false; break;
-                case SDLK_N:
-                    make_data(&data, &rng);
-                    best_fit(&data, &best_w, &best_b);
-                    build_heatmap(heat, &land_plot, &data, loss(&data, best_w, best_b));
-                    trainer_reset(&tr, &data, START_W, START_B); tr.paused = false;
-                    break;
-                default: break;
-                }
-            }
-            if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-                plot_contains(&land_plot, e.button.x, e.button.y)) {
-                trainer_reset(&tr, &data, plot_dx(&land_plot, e.button.x), plot_dy(&land_plot, e.button.y));
-                tr.paused = false;
-            }
+static void new_dataset(void) {
+    make_data(&app.data, &app.rng);
+    best_fit(&app.data, &app.best_w, &app.best_b);
+    build_heatmap(app.heat, &app.land_plot, &app.data, loss(&app.data, app.best_w, app.best_b));
+    trainer_reset(&app.tr, &app.data, START_W, START_B);
+    app.tr.paused = false;
+}
+
+SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv) {
+    (void)appstate;
+    app.args = viz_parse_args(argc, argv);
+    if (!SDL_Init(SDL_INIT_VIDEO)) { SDL_Log("SDL_Init: %s", SDL_GetError()); return SDL_APP_FAILURE; }
+    if (!SDL_CreateWindowAndRenderer("Lesson 01 - one neuron, gradient descent", WIN_W, WIN_H,
+                                     SDL_WINDOW_RESIZABLE, &app.win, &app.ren)) {
+        SDL_Log("window: %s", SDL_GetError()); return SDL_APP_FAILURE;
+    }
+    SDL_SetRenderLogicalPresentation(app.ren, WIN_W, WIN_H, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    SDL_SetRenderVSync(app.ren, 1);
+    SDL_SetRenderDrawBlendMode(app.ren, SDL_BLENDMODE_BLEND);
+
+    app.data_plot = (Plot){ { 40, 60, 560, 600 }, -1.0f, 3.0f, -2.5f, 8.5f };
+    app.land_plot = (Plot){ { 660, 60, 340, 340 }, -2.0f, 6.0f, -4.0f, 6.0f };
+    app.loss_plot = (Plot){ { 660, 460, 580, 200 }, 0, 100, -1, 2 };
+    app.rng = (Rng){ 0x1234567ULL };
+    app.tr.lr = 0.05f;
+    app.heat = SDL_CreateTexture(app.ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+                                 HEAT_RES, HEAT_RES);
+    new_dataset();
+    return SDL_APP_CONTINUE;
+}
+
+SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *e) {
+    (void)appstate;
+    Trainer *tr = &app.tr;
+    SDL_ConvertEventToRenderCoordinates(app.ren, e);
+    if (e->type == SDL_EVENT_QUIT) return SDL_APP_SUCCESS;
+    if (e->type == SDL_EVENT_KEY_DOWN) {
+        switch (e->key.key) {
+        case SDLK_ESCAPE: return SDL_APP_SUCCESS;
+        case SDLK_SPACE:  if (!tr->diverged) tr->paused = !tr->paused; break;
+        case SDLK_UP:     tr->lr *= 2; break;
+        case SDLK_DOWN:   tr->lr /= 2; break;
+        case SDLK_S:      if (tr->paused) train_step(tr, &app.data); break;
+        case SDLK_R:      trainer_reset(tr, &app.data, START_W, START_B); tr->paused = false; break;
+        case SDLK_N:      new_dataset(); break;
+        default: break;
         }
+    }
+    if (e->type == SDL_EVENT_MOUSE_BUTTON_DOWN && plot_contains(&app.land_plot, e->button.x, e->button.y)) {
+        trainer_reset(tr, &app.data, plot_dx(&app.land_plot, e->button.x), plot_dy(&app.land_plot, e->button.y));
+        tr->paused = false;
+    }
+    return SDL_APP_CONTINUE;
+}
 
-        if (!tr.paused) train_step(&tr, &data);
+SDL_AppResult SDL_AppIterate(void *appstate) {
+    (void)appstate;
+    SDL_Renderer *ren = app.ren;
+    Trainer *tr = &app.tr;
+    const Dataset *data = &app.data;
+    Plot *data_plot = &app.data_plot, *land_plot = &app.land_plot, *loss_plot = &app.loss_plot;
+    float best_w = app.best_w, best_b = app.best_b;
 
-        // ---- draw ----
-        SDL_SetRenderDrawColor(ren, 18, 18, 24, 255);
-        SDL_RenderClear(ren);
+    if (!tr->paused) train_step(tr, data);
 
-        // Left: the data and the neuron's current line.
-        plot_frame(ren, &data_plot, "Data and the neuron's line", "x", "y");
-        SDL_SetRenderDrawColor(ren, 255, 90, 90, 110); // residuals: what MSE squares
-        for (int i = 0; i < N_POINTS; i++)
-            plot_line(ren, &data_plot, data.x[i], data.y[i], data.x[i], predict(tr.w, tr.b, data.x[i]));
-        SDL_SetRenderDrawColor(ren, 120, 200, 255, 255);
-        for (int i = 0; i < N_POINTS; i++) plot_point(ren, &data_plot, data.x[i], data.y[i], 6);
-        SDL_SetRenderDrawColor(ren, 255, 210, 80, 255);
-        for (int k = -1; k <= 1; k++) { // 3px thick line
-            Plot p = data_plot; p.rect.y += k;
-            plot_line(ren, &p, data_plot.xmin, predict(tr.w, tr.b, data_plot.xmin),
-                      data_plot.xmax, predict(tr.w, tr.b, data_plot.xmax));
-        }
-        viz_text(ren, data_plot.rect.x + 10, data_plot.rect.y + 20, "y_hat = %.3f * x + %.3f", tr.w, tr.b);
-        SDL_SetRenderDrawColor(ren, 255, 90, 90, 255);
-        viz_text(ren, data_plot.rect.x + 10, data_plot.rect.y + 34, "red = errors (residuals)");
+    SDL_SetRenderDrawColor(ren, 18, 18, 24, 255);
+    SDL_RenderClear(ren);
 
-        // Right top: the loss landscape over (w, b) with the descent path.
-        SDL_RenderTexture(ren, heat, NULL, &land_plot.rect);
-        plot_frame(ren, &land_plot, "Loss landscape L(w,b)", "w", "b");
-        SDL_SetRenderDrawColor(ren, 255, 255, 255, 255);
-        draw_star(ren, plot_sx(&land_plot, best_w), plot_sy(&land_plot, best_b), 6);
+    // Left: the data and the neuron's current line.
+    plot_frame(ren, data_plot, "Data and the neuron's line", "x", "y");
+    SDL_SetRenderDrawColor(ren, 255, 90, 90, 110); // residuals: what MSE squares
+    for (int i = 0; i < N_POINTS; i++)
+        plot_line(ren, data_plot, data->x[i], data->y[i], data->x[i], predict(tr->w, tr->b, data->x[i]));
+    SDL_SetRenderDrawColor(ren, 120, 200, 255, 255);
+    for (int i = 0; i < N_POINTS; i++) plot_point(ren, data_plot, data->x[i], data->y[i], 6);
+    SDL_SetRenderDrawColor(ren, 255, 210, 80, 255);
+    for (int k = -1; k <= 1; k++) { // 3px thick line
+        Plot p = *data_plot; p.rect.y += k;
+        plot_line(ren, &p, p.xmin, predict(tr->w, tr->b, p.xmin), p.xmax, predict(tr->w, tr->b, p.xmax));
+    }
+    viz_text(ren, data_plot->rect.x + 10, data_plot->rect.y + 20, "y_hat = %.3f * x + %.3f", tr->w, tr->b);
+    SDL_SetRenderDrawColor(ren, 255, 90, 90, 255);
+    viz_text(ren, data_plot->rect.x + 10, data_plot->rect.y + 34, "red = errors (residuals)");
+
+    // Right top: the loss landscape over (w, b) with the descent path.
+    SDL_RenderTexture(ren, app.heat, NULL, &land_plot->rect);
+    plot_frame(ren, land_plot, "Loss landscape L(w,b)", "w", "b");
+    SDL_SetRenderDrawColor(ren, 255, 255, 255, 255);
+    draw_star(ren, plot_sx(land_plot, best_w), plot_sy(land_plot, best_b), 6);
+    SDL_SetRenderDrawColor(ren, 255, 80, 80, 255);
+    for (int i = 1; i < tr->n_hist; i++)
+        plot_line(ren, land_plot, tr->hist_w[i - 1], tr->hist_b[i - 1], tr->hist_w[i], tr->hist_b[i]);
+    SDL_SetRenderDrawColor(ren, 255, 255, 255, 255);
+    plot_point(ren, land_plot, tr->w, tr->b, 8);
+    SDL_SetRenderDrawColor(ren, 150, 150, 165, 255);
+    viz_text(ren, land_plot->rect.x, land_plot->rect.y + land_plot->rect.h + 16, "click to start from anywhere");
+
+    // Right side panel: numbers.
+    float tx = 1020, ty = 70;
+    SDL_SetRenderDrawColor(ren, 220, 220, 230, 255);
+    viz_text(ren, tx, ty, "step   %d", tr->step);
+    viz_text(ren, tx, ty + 16, "w      %8.4f", tr->w);
+    viz_text(ren, tx, ty + 32, "b      %8.4f", tr->b);
+    viz_text(ren, tx, ty + 48, "loss   %8.4f", loss(data, tr->w, tr->b));
+    viz_text(ren, tx, ty + 64, "lr     %8.4f", tr->lr);
+    SDL_SetRenderDrawColor(ren, 150, 150, 165, 255);
+    viz_text(ren, tx, ty + 96,  "best w %8.4f", best_w);
+    viz_text(ren, tx, ty + 112, "best b %8.4f", best_b);
+    viz_text(ren, tx, ty + 128, "min L  %8.4f", loss(data, best_w, best_b));
+    viz_text(ren, tx, ty + 170, "SPACE  pause");
+    viz_text(ren, tx, ty + 186, "UP/DN  learning rate");
+    viz_text(ren, tx, ty + 202, "S      step");
+    viz_text(ren, tx, ty + 218, "R      restart");
+    viz_text(ren, tx, ty + 234, "N      new data");
+    if (tr->diverged) {
         SDL_SetRenderDrawColor(ren, 255, 80, 80, 255);
-        for (int i = 1; i < tr.n_hist; i++)
-            plot_line(ren, &land_plot, tr.hist_w[i - 1], tr.hist_b[i - 1], tr.hist_w[i], tr.hist_b[i]);
-        SDL_SetRenderDrawColor(ren, 255, 255, 255, 255);
-        plot_point(ren, &land_plot, tr.w, tr.b, 8);
-        SDL_SetRenderDrawColor(ren, 150, 150, 165, 255);
-        viz_text(ren, land_plot.rect.x, land_plot.rect.y + land_plot.rect.h + 16, "click to start from anywhere");
-
-        // Right side panel: numbers.
-        float tx = 1020, ty = 70;
-        SDL_SetRenderDrawColor(ren, 220, 220, 230, 255);
-        viz_text(ren, tx, ty, "step   %d", tr.step);
-        viz_text(ren, tx, ty + 16, "w      %8.4f", tr.w);
-        viz_text(ren, tx, ty + 32, "b      %8.4f", tr.b);
-        viz_text(ren, tx, ty + 48, "loss   %8.4f", loss(&data, tr.w, tr.b));
-        viz_text(ren, tx, ty + 64, "lr     %8.4f", tr.lr);
-        SDL_SetRenderDrawColor(ren, 150, 150, 165, 255);
-        viz_text(ren, tx, ty + 96,  "best w %8.4f", best_w);
-        viz_text(ren, tx, ty + 112, "best b %8.4f", best_b);
-        viz_text(ren, tx, ty + 128, "min L  %8.4f", loss(&data, best_w, best_b));
-        viz_text(ren, tx, ty + 170, "SPACE  pause");
-        viz_text(ren, tx, ty + 186, "UP/DN  learning rate");
-        viz_text(ren, tx, ty + 202, "S      step");
-        viz_text(ren, tx, ty + 218, "R      restart");
-        viz_text(ren, tx, ty + 234, "N      new data");
-        if (tr.diverged) {
-            SDL_SetRenderDrawColor(ren, 255, 80, 80, 255);
-            viz_text2(ren, tx, ty + 270, "DIVERGED!");
-            viz_text(ren, tx, ty + 292, "lr too big: lower it");
-            viz_text(ren, tx, ty + 306, "and press R");
-        } else if (tr.paused) {
-            SDL_SetRenderDrawColor(ren, 255, 210, 80, 255);
-            viz_text2(ren, tx, ty + 270, "PAUSED");
-        }
-
-        // Right bottom: loss over time (log scale).
-        loss_plot.xmax = tr.n_hist < 100 ? 100 : (float)tr.n_hist;
-        loss_plot.ymin = log10f(loss(&data, best_w, best_b)) - 0.2f;
-        loss_plot.ymax = log10f(tr.hist_loss[0]) + 0.2f;
-        if (loss_plot.ymax < loss_plot.ymin + 1) loss_plot.ymax = loss_plot.ymin + 1;
-        plot_frame(ren, &loss_plot, "Loss vs step (log scale)", "step", NULL);
+        viz_text2(ren, tx, ty + 270, "DIVERGED!");
+        viz_text(ren, tx, ty + 292, "lr too big: lower it");
+        viz_text(ren, tx, ty + 306, "and press R");
+    } else if (tr->paused) {
         SDL_SetRenderDrawColor(ren, 255, 210, 80, 255);
-        for (int i = 1; i < tr.n_hist; i++)
-            plot_line(ren, &loss_plot, (float)(i - 1), log10f(tr.hist_loss[i - 1]), (float)i, log10f(tr.hist_loss[i]));
-
-        if (viz_maybe_screenshot(ren, &args, frame)) running = false;
-        SDL_RenderPresent(ren);
+        viz_text2(ren, tx, ty + 270, "PAUSED");
     }
 
-    SDL_DestroyTexture(heat);
-    SDL_DestroyRenderer(ren);
-    SDL_DestroyWindow(win);
-    SDL_Quit();
-    return 0;
+    // Right bottom: loss over time (log scale).
+    loss_plot->xmax = tr->n_hist < 100 ? 100 : (float)tr->n_hist;
+    loss_plot->ymin = log10f(loss(data, best_w, best_b)) - 0.2f;
+    float max_loss = tr->hist_loss[0];
+    for (int i = 1; i < tr->n_hist; i++) if (tr->hist_loss[i] > max_loss) max_loss = tr->hist_loss[i];
+    loss_plot->ymax = log10f(max_loss) + 0.2f;
+    if (loss_plot->ymax < loss_plot->ymin + 1) loss_plot->ymax = loss_plot->ymin + 1;
+    plot_frame(ren, loss_plot, "Loss vs step (log scale)", "step", NULL);
+    SDL_SetRenderDrawColor(ren, 255, 210, 80, 255);
+    for (int i = 1; i < tr->n_hist; i++)
+        plot_line(ren, loss_plot, (float)(i - 1), log10f(tr->hist_loss[i - 1]), (float)i, log10f(tr->hist_loss[i]));
+
+    bool done = viz_maybe_screenshot(ren, &app.args, app.frame++);
+    SDL_RenderPresent(ren);
+    return done ? SDL_APP_SUCCESS : SDL_APP_CONTINUE;
+}
+
+void SDL_AppQuit(void *appstate, SDL_AppResult result) {
+    (void)appstate; (void)result;
+    SDL_DestroyTexture(app.heat); // SDL cleans up the window and renderer itself
 }
