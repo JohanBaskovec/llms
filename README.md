@@ -29,6 +29,13 @@ HTTP, opening the .html file directly won't load the .wasm.) Lessons use
 SDL3's main callbacks (`SDL_AppInit` / `SDL_AppIterate` / ...) instead of a
 `while` loop, which is what lets the same code run natively and in a browser.
 
+### GitHub Pages
+
+`.github/workflows/pages.yml` builds all lessons with Emscripten on every
+push to `main` and publishes them with the landing page `web/index.html`
+(add a link there for each new lesson). One-time setup: repository
+Settings → Pages → Source: **GitHub Actions**.
+
 ### Screenshots
 
 Every lesson also takes `--shot out.bmp --frames N` to save a screenshot
