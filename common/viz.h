@@ -74,6 +74,26 @@ static inline void plot_point(SDL_Renderer *r, const Plot *p, float x, float y, 
     SDL_RenderFillRect(r, &q);
 }
 
+// Filled circle in screen coordinates.
+static inline void viz_fill_circle(SDL_Renderer *r, float cx, float cy, float rad) {
+    for (float dy = -rad; dy <= rad; dy += 1) {
+        float dx = sqrtf(rad * rad - dy * dy);
+        SDL_RenderLine(r, cx - dx, cy + dy, cx + dx, cy + dy);
+    }
+}
+
+// Arrow from (x0,y0) to (x1,y1) in screen coordinates.
+static inline void viz_arrow(SDL_Renderer *r, float x0, float y0, float x1, float y1, float head) {
+    float dx = x1 - x0, dy = y1 - y0, len = sqrtf(dx * dx + dy * dy);
+    if (len < 1) return;
+    dx /= len; dy /= len;
+    for (int k = -1; k <= 1; k++) // 3px thick shaft
+        SDL_RenderLine(r, x0 - dy * k, y0 + dx * k, x1 - dy * k, y1 + dx * k);
+    if (head > len) head = len;
+    for (float t = -0.5f; t <= 0.5f; t += 0.05f)
+        SDL_RenderLine(r, x1, y1, x1 - head * (dx - t * dy), y1 - head * (dy + t * dx));
+}
+
 // ---------------------------------------------------------------------------
 // Text (SDL3's built-in 8x8 debug font) with printf formatting.
 // ---------------------------------------------------------------------------

@@ -40,4 +40,5 @@ function(add_lesson name)
   endif()
 endfunction()
 
+add_lesson(00_slopes)
 add_lesson(01_neuron)

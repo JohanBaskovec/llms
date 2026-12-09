@@ -8,7 +8,7 @@ nothing: plain C, no ML libraries, with SDL3 for live visualizations.
 ```bash
 cmake -B build
 cmake --build build -j
-./build/01_neuron
+./build/00_slopes
 ```
 
 If SDL3 isn't installed, CMake downloads and builds it automatically (needs
@@ -45,6 +45,7 @@ after N frames and exit (works headless with `SDL_VIDEO_DRIVER=offscreen`).
 
 | #  | Lesson | Big idea | Visualization |
 |----|--------|----------|---------------|
+| 00 | Slopes | functions, slopes, derivatives, walking downhill | ball rolling down a curve |
 | 01 | One neuron | loss, gradient, gradient descent | line fitting + loss landscape |
 | 02 | Autograd | computation graphs, backprop via chain rule | the graph with values & gradients |
 | 03 | Multi-layer perceptron | nonlinearity, hidden layers | decision boundary on 2D spirals |
@@ -56,6 +57,8 @@ after N frames and exit (works headless with `SDL_VIDEO_DRIVER=offscreen`).
 
 ## Lessons
 
+- [`lessons/00_slopes`](lessons/00_slopes/README.md): start here. What a
+  slope and a derivative are, and gradient descent with one knob.
 - [`lessons/01_neuron`](lessons/01_neuron/main.c): one neuron `y = w*x + b`
   fit by gradient descent. Click the loss landscape to start anywhere, crank
   the learning rate up until it diverges.
