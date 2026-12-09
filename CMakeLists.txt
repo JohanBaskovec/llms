@@ -1,0 +1,35 @@
+cmake_minimum_required(VERSION 3.16)
+project(llms_from_scratch C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+# Use a system SDL3 if there is one, otherwise download and build it.
+find_package(SDL3 CONFIG QUIET)
+if(NOT SDL3_FOUND)
+  message(STATUS "SDL3 not found on the system: fetching it (one-time, takes a minute)")
+  include(FetchContent)
+  set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+  set(SDL_STATIC ON CACHE BOOL "" FORCE)
+  set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(SDL3
+    GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+    GIT_TAG release-3.4.22
+    GIT_SHALLOW TRUE)
+  FetchContent_MakeAvailable(SDL3)
+endif()
+
+# One executable per lesson: lessons/NN_name/main.c -> NN_name
+function(add_lesson name)
+  add_executable(${name} lessons/${name}/main.c)
+  target_include_directories(${name} PRIVATE common)
+  target_link_libraries(${name} PRIVATE SDL3::SDL3 m)
+  if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(${name} PRIVATE -Wall -Wextra)
+  endif()
+endfunction()
+
+add_lesson(01_neuron)

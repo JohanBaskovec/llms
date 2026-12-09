@@ -1,1 +1,39 @@
+# LLMs from scratch, in C
 
+Learning how neural networks and language models work by building them from
+nothing: plain C, no ML libraries, with SDL3 for live visualizations.
+
+## Build & run
+
+```bash
+cmake -B build
+cmake --build build -j
+./build/01_neuron
+```
+
+If SDL3 isn't installed, CMake downloads and builds it automatically (needs
+the usual SDL build deps: on Debian/Ubuntu `libx11-dev libxext-dev
+libxcursor-dev libxrandr-dev libxi-dev libwayland-dev libxkbcommon-dev` etc.,
+see https://wiki.libsdl.org/SDL3/README-linux).
+
+Every lesson also takes `--shot out.bmp --frames N` to save a screenshot
+after N frames and exit (works headless with `SDL_VIDEO_DRIVER=offscreen`).
+
+## Roadmap
+
+| #  | Lesson | Big idea | Visualization |
+|----|--------|----------|---------------|
+| 01 | One neuron | loss, gradient, gradient descent | line fitting + loss landscape |
+| 02 | Autograd | computation graphs, backprop via chain rule | the graph with values & gradients |
+| 03 | Multi-layer perceptron | nonlinearity, hidden layers | decision boundary on 2D spirals |
+| 04 | Tensors & training at scale | matrices, batches, softmax, cross-entropy | MNIST digits, learned filters |
+| 05 | Bigram language model | tokens, next-token prediction, sampling | the bigram probability matrix |
+| 06 | Embeddings + MLP LM | embeddings, context windows | 2D embedding map of characters |
+| 07 | Self-attention | queries, keys, values, masking | live attention heatmaps |
+| 08 | A tiny GPT | transformer blocks, layer norm, residuals | training a Shakespeare-speaking model |
+
+## Lessons
+
+- [`lessons/01_neuron`](lessons/01_neuron/main.c): one neuron `y = w*x + b`
+  fit by gradient descent. Click the loss landscape to start anywhere, crank
+  the learning rate up until it diverges.
