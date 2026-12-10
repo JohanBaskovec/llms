@@ -49,11 +49,12 @@ after N frames and exit (works headless with `SDL_VIDEO_DRIVER=offscreen`).
 | 01 | One neuron | loss, gradient, gradient descent | line fitting + loss landscape |
 | 02 | Autograd | computation graphs, backprop via chain rule | the graph with values & gradients |
 | 03 | Multi-layer perceptron | nonlinearity, hidden layers | decision boundary on 2D spirals |
-| 04 | Tensors & training at scale | matrices, batches, softmax, cross-entropy | MNIST digits, learned filters |
-| 05 | Bigram language model | tokens, next-token prediction, sampling | the bigram probability matrix |
-| 06 | Embeddings + MLP LM | embeddings, context windows | 2D embedding map of characters |
-| 07 | Self-attention | queries, keys, values, masking | live attention heatmaps |
-| 08 | A tiny GPT | transformer blocks, layer norm, residuals | training a Shakespeare-speaking model |
+| 04 | Tensors | matrices, matrix multiplication, autograd on grids | hover-able matmul + engine race on the spiral |
+| 05 | Handwritten digits | softmax, cross-entropy, batches, test set | draw a digit, live probabilities, learned filters |
+| 06 | Bigram language model | tokens, next-token prediction, sampling | the bigram probability matrix |
+| 07 | Embeddings + MLP LM | embeddings, context windows | 2D embedding map of characters |
+| 08 | Self-attention | queries, keys, values, masking | live attention heatmaps |
+| 09 | A tiny GPT | transformer blocks, layer norm, residuals | training a Shakespeare-speaking model |
 
 ## Lessons
 
@@ -67,3 +68,6 @@ after N frames and exit (works headless with `SDL_VIDEO_DRIVER=offscreen`).
   every slope automatically, shown step by step.
 - [`lessons/03_mlp`](lessons/03_mlp/README.md): a neural network with
   hidden layers learns to separate spirals; every neuron's output is drawn.
+- [`lessons/04_tensors`](lessons/04_tensors/README.md): the same network,
+  computed with whole grids at once ([`common/tensor.h`](common/tensor.h)).
+  Matrix multiplication explained, and a speed race between the two engines.

@@ -109,7 +109,7 @@ The bend is what lets layers add something.
 
 ## A note on speed
 
-Every training step builds a graph of about 140,000 nodes (200 points × ~700
+Every training step builds a graph of about 130,000 nodes (200 points × ~650
 nodes each), then walks it backwards. Doing it one number at a time like this
 is clear but slow. Real libraries group numbers into big blocks (**tensors**)
 and do a whole layer in one operation. That's lesson 04, and it's what lets
