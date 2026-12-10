@@ -83,9 +83,12 @@ The bend is what lets layers add something.
    triangle or a square, look at the four layer-1 squares).
 5. **Press A twice** (activation none). Back to one straight line and ~50%,
    even with the hidden layer. That's the "why activation matters" point.
-6. **Press A** again (relu: `max(0, v)`, another popular bend). The boundary
-   becomes sharp and polygonal, because relu bends at a hard corner instead of
-   smoothly.
+6. **Press A** again (relu: `max(0, v)`, the most popular bend today). It
+   bends at a hard corner instead of smoothly, so the boundary is made of
+   straight pieces joined at corners: clearest with 4 neurons, nearly round
+   with 16. Some relu neurons may go blank: they ended up outputting 0
+   everywhere, so their slope is 0 and gradient descent can't revive them.
+   These are called **dead neurons**.
 7. **Press 3** (xor) with "no hidden layer": impossible for one line. This
    exact problem was famously used in the 1960s to argue neural networks
    were a dead end. Hidden layers solve it.
