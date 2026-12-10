@@ -42,3 +42,4 @@ endfunction()
 
 add_lesson(00_slopes)
 add_lesson(01_neuron)
+add_lesson(02_autograd)

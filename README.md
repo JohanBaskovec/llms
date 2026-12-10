@@ -62,3 +62,6 @@ after N frames and exit (works headless with `SDL_VIDEO_DRIVER=offscreen`).
 - [`lessons/01_neuron`](lessons/01_neuron/main.c): one neuron `y = w*x + b`
   fit by gradient descent. Click the loss landscape to start anywhere, crank
   the learning rate up until it diverges.
+- [`lessons/02_autograd`](lessons/02_autograd/README.md): backpropagation.
+  A small engine ([`common/autograd.h`](common/autograd.h)) that computes
+  every slope automatically, shown step by step.
