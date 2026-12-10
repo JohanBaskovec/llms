@@ -33,9 +33,10 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 #include <string.h>
 
-typedef enum { OP_LEAF, OP_ADD, OP_SUB, OP_MUL, OP_SQUARE } Op;
+typedef enum { OP_LEAF, OP_ADD, OP_SUB, OP_MUL, OP_SQUARE, OP_TANH, OP_RELU } Op;
 
 typedef struct {
     double val;    // the value, computed by the forward pass
@@ -60,11 +61,15 @@ static inline int ag_push(Graph *g, Op op, int a, int b, double val, const char 
     }
     Node *nd = &g->n[g->count];
     nd->val = val; nd->grad = 0; nd->op = op; nd->a = a; nd->b = b;
-    snprintf(nd->name, sizeof nd->name, "%s", name ? name : "");
+    if (name) snprintf(nd->name, sizeof nd->name, "%s", name);
+    else nd->name[0] = 0; // big graphs skip names: snprintf on every node is slow
     return g->count++;
 }
 
 static inline void ag_clear(Graph *g) { g->count = 0; }
+// Throw away every node from index `count` on (keep the first `count`, e.g. the
+// model's parameters, and rebuild the rest of the calculation from there).
+static inline void ag_truncate(Graph *g, int count) { g->count = count; }
 static inline void ag_free(Graph *g) { free(g->n); g->n = NULL; g->count = g->cap = 0; }
 
 // ---- Building the graph (this also computes values: the forward pass) ----
@@ -73,6 +78,9 @@ static inline int ag_add(Graph *g, int a, int b, const char *name) { return ag_p
 static inline int ag_sub(Graph *g, int a, int b, const char *name) { return ag_push(g, OP_SUB, a, b, g->n[a].val - g->n[b].val, name); }
 static inline int ag_mul(Graph *g, int a, int b, const char *name) { return ag_push(g, OP_MUL, a, b, g->n[a].val * g->n[b].val, name); }
 static inline int ag_square(Graph *g, int a, const char *name) { return ag_push(g, OP_SQUARE, a, -1, g->n[a].val * g->n[a].val, name); }
+// Activation functions (lesson 03): "squash" a value in a non-straight way.
+static inline int ag_tanh(Graph *g, int a, const char *name) { return ag_push(g, OP_TANH, a, -1, tanh(g->n[a].val), name); }
+static inline int ag_relu(Graph *g, int a, const char *name) { return ag_push(g, OP_RELU, a, -1, g->n[a].val > 0 ? g->n[a].val : 0, name); }
 
 // ---- Forward: recompute one node's value from its inputs ----
 static inline void ag_forward_node(Graph *g, int i) {
@@ -84,6 +92,8 @@ static inline void ag_forward_node(Graph *g, int i) {
     case OP_SUB:    n->val = a - b; break;
     case OP_MUL:    n->val = a * b; break;
     case OP_SQUARE: n->val = a * a; break;
+    case OP_TANH:   n->val = tanh(a); break;
+    case OP_RELU:   n->val = a > 0 ? a : 0; break;
     }
 }
 
@@ -116,6 +126,12 @@ static inline void ag_backward_node(Graph *g, int i) {
         break;
     case OP_SQUARE:
         g->n[n->a].grad += 2.0 * g->n[n->a].val * out_grad;
+        break;
+    case OP_TANH: // slope of tanh(a) is 1 - tanh(a)^2, and tanh(a) is our own value
+        g->n[n->a].grad += (1.0 - n->val * n->val) * out_grad;
+        break;
+    case OP_RELU: // slope 1 where it lets the value through, 0 where it blocks it
+        g->n[n->a].grad += (n->val > 0 ? 1.0 : 0.0) * out_grad;
         break;
     }
 }

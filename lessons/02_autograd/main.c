@@ -211,7 +211,7 @@ static void describe(char lines[4][200]) {
         snprintf(lines[2], 200, "%s.grad += 2 x %s x %.2f = 2 x %.2f x %.2f = %+.2f",
                  a->name, a->name, o->grad, a->val, o->grad, 2 * a->val * o->grad);
         break;
-    case OP_LEAF: break;
+    default: break; // this lesson only uses the four ops above
     }
     // Did an input already have a grad from another path?
     int ins[2] = { o->a, o->b };

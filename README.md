@@ -65,3 +65,5 @@ after N frames and exit (works headless with `SDL_VIDEO_DRIVER=offscreen`).
 - [`lessons/02_autograd`](lessons/02_autograd/README.md): backpropagation.
   A small engine ([`common/autograd.h`](common/autograd.h)) that computes
   every slope automatically, shown step by step.
+- [`lessons/03_mlp`](lessons/03_mlp/README.md): a neural network with
+  hidden layers learns to separate spirals; every neuron's output is drawn.
