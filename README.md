@@ -11,6 +11,9 @@ cmake --build build -j
 ./build/00_slopes
 ```
 
+Lesson 05 needs the MNIST digits: run `scripts/get_mnist.sh` once (before
+building, so the web build can pack them in).
+
 If SDL3 isn't installed, CMake downloads and builds it automatically (needs
 the usual SDL build deps: on Debian/Ubuntu `libx11-dev libxext-dev
 libxcursor-dev libxrandr-dev libxi-dev libwayland-dev libxkbcommon-dev` etc.,
@@ -71,3 +74,6 @@ after N frames and exit (works headless with `SDL_VIDEO_DRIVER=offscreen`).
 - [`lessons/04_tensors`](lessons/04_tensors/README.md): the same network,
   computed with whole grids at once ([`common/tensor.h`](common/tensor.h)).
   Matrix multiplication explained, and a speed race between the two engines.
+- [`lessons/05_digits`](lessons/05_digits/README.md): recognise handwritten
+  digits (draw your own). Softmax, cross-entropy, batches, test set. Needs
+  `scripts/get_mnist.sh` once.

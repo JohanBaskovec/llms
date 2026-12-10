@@ -45,3 +45,14 @@ add_lesson(01_neuron)
 add_lesson(02_autograd)
 add_lesson(03_mlp)
 add_lesson(04_tensors)
+add_lesson(05_digits)
+
+# Lesson 05 reads the MNIST digits (scripts/get_mnist.sh downloads them).
+# In the browser there are no files, so the smaller web copy is packed in.
+if(EMSCRIPTEN)
+  if(EXISTS ${CMAKE_SOURCE_DIR}/data/mnist-web)
+    target_link_options(05_digits PRIVATE --preload-file ${CMAKE_SOURCE_DIR}/data/mnist-web@/data/mnist)
+  else()
+    message(WARNING "data/mnist-web missing: run scripts/get_mnist.sh, or lesson 05 will have no digits")
+  endif()
+endif()

@@ -35,7 +35,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef enum { T_LEAF, T_MATMUL, T_ADD_ROW, T_TANH, T_RELU, T_MSE } TOp;
+typedef enum { T_LEAF, T_MATMUL, T_ADD_ROW, T_TANH, T_RELU, T_MSE, T_SOFTMAX_CE } TOp;
 
 typedef struct {
     int rows, cols;
@@ -120,6 +120,30 @@ static inline int tg_mse(TGraph *g, int pred, int target) {
     return c;
 }
 
+// Softmax + cross-entropy (lesson 05): the loss for "pick one of several answers".
+//   logits: [n x k], one row of k scores per example.
+//   labels: [n x 1], the correct answer's index for each row (stored as a float).
+// Softmax turns each row of scores into probabilities:  p_j = e^score_j / (sum of e^score)
+// Cross-entropy is the average of -log(probability given to the right answer).
+static inline void tg_softmax_row(const float *x, float *p, int k) {
+    float m = x[0], s = 0;
+    for (int j = 1; j < k; j++) if (x[j] > m) m = x[j]; // subtract the max: same result, no overflow
+    for (int j = 0; j < k; j++) { p[j] = expf(x[j] - m); s += p[j]; }
+    for (int j = 0; j < k; j++) p[j] /= s;
+}
+
+static inline int tg_softmax_ce(TGraph *g, int logits, int labels) {
+    int c = tg_new(g, 1, 1, T_SOFTMAX_CE, logits, labels);
+    int n = g->t[logits].rows, k = g->t[logits].cols;
+    float p[256], loss = 0;
+    for (int i = 0; i < n; i++) {
+        tg_softmax_row(&g->t[logits].val[i * k], p, k);
+        loss += -logf(p[(int)g->t[labels].val[i]] + 1e-12f);
+    }
+    g->t[c].val[0] = loss / (float)n;
+    return c;
+}
+
 // ---- Backward: hand tensor i's grad back to its inputs ----
 static inline void tg_backward_node(TGraph *g, int i) {
     Tensor *c = &g->t[i];
@@ -163,6 +187,20 @@ static inline void tg_backward_node(TGraph *g, int i) {
             float d = 2.0f * (A->val[k] - B->val[k]) / (float)n * dC[0];
             A->grad[k] += d;
             B->grad[k] -= d;
+        }
+        break;
+    }
+    case T_SOFTMAX_CE: {
+        // The slope of cross-entropy-of-softmax wrt each score is beautifully simple:
+        //   (probability the model gave it) - (1 if it's the right answer, else 0)
+        // Too much probability on a wrong answer: push that score down. Too little on
+        // the right one: push it up. Divided by n because the loss is an average.
+        int n = A->rows, k = A->cols;
+        float p[256];
+        for (int r = 0; r < n; r++) {
+            tg_softmax_row(&A->val[r * k], p, k);
+            int y = (int)B->val[r];
+            for (int j = 0; j < k; j++) A->grad[r * k + j] += (p[j] - (j == y ? 1.0f : 0.0f)) / (float)n * dC[0];
         }
         break;
     }

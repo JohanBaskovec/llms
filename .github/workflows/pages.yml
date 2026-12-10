@@ -25,6 +25,9 @@ jobs:
         with:
           version: 7.0.4
 
+      - name: Download the MNIST digits (lesson 05)
+        run: bash scripts/get_mnist.sh
+
       - name: Build lessons for the web
         run: |
           emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release
@@ -35,6 +38,7 @@ jobs:
           mkdir site
           cp web/index.html site/
           cp build-web/[0-9]*.html build-web/[0-9]*.js build-web/[0-9]*.wasm site/
+          cp build-web/[0-9]*.data site/ 2>/dev/null || true # packed data files, e.g. lesson 05's digits
           ls -la site
 
       - uses: actions/upload-pages-artifact@v3
